@@ -8,11 +8,11 @@ import {
   Download, 
   Lock, 
   Unlock, 
-  Trash2, 
-  ChevronRight,
+  Trash2,
   X,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Eye
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Product, AppConfig } from './types';
@@ -233,6 +233,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   // Form State
   const [sku, setSku] = useState('');
@@ -261,6 +262,8 @@ export default function App() {
     const data = await res.json();
     setConfig({
       driveLink: data.driveLink || '',
+      driveAccessToken: data.driveAccessToken || '',
+      driveFolderId: data.driveFolderId || '',
       locked: data.locked === 'true'
     });
   };
@@ -341,6 +344,22 @@ export default function App() {
     }
   };
 
+  const handleDeleteImage = async (productId: number, side: 'front' | 'back') => {
+    if (!confirm('¿Eliminar esta imagen? También se eliminará de Google Drive si está respaldada allí.')) {
+      return;
+    }
+    await fetch(`/api/products/${productId}/photos/${side}`, { method: 'DELETE' });
+    await fetchProducts();
+    setSelectedProduct((current) => {
+      if (!current || current.id !== productId) return current;
+      return {
+        ...current,
+        photo_front: side === 'front' ? null : current.photo_front,
+        photo_back: side === 'back' ? null : current.photo_back,
+      };
+    });
+  };
+
   const saveConfig = async (newConfig: AppConfig) => {
     await fetch('/api/config', {
       method: 'POST',
@@ -386,7 +405,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-xl mx-auto p-6">
+      <main className="max-w-5xl mx-auto p-4 md:p-6">
         <AnimatePresence mode="wait">
           {view === 'form' && (
             <motion.div 
@@ -413,7 +432,7 @@ export default function App() {
               </div>
 
               <form onSubmit={(e) => handleSubmit(e)} className="space-y-6">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <CameraCapture label="Foto Frente" onCapture={setPhotoFront} />
                   <CameraCapture label="Foto Reverso" onCapture={setPhotoBack} />
                 </div>
@@ -502,9 +521,9 @@ export default function App() {
             >
               <h2 className="text-2xl font-bold">Historial de Carga</h2>
               
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {products.length === 0 ? (
-                  <div className="text-center py-12 text-zinc-400">
+                  <div className="text-center py-12 text-zinc-400 md:col-span-2">
                     <Package size={48} className="mx-auto mb-4 opacity-20" />
                     <p>No hay productos registrados aún.</p>
                   </div>
@@ -533,6 +552,14 @@ export default function App() {
                         </div>
                       </div>
                       <div className="flex border-t border-zinc-100">
+                        <button
+                          onClick={() => setSelectedProduct(product)}
+                          className="flex-1 py-3 text-xs font-bold uppercase tracking-widest text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
+                        >
+                          <Eye size={14} />
+                          Ver
+                        </button>
+                        <div className="w-px bg-zinc-100" />
                         <button 
                           onClick={() => handleEdit(product)}
                           className="flex-1 py-3 text-xs font-bold uppercase tracking-widest text-zinc-500 hover:bg-zinc-50 transition-colors flex items-center justify-center gap-2"
@@ -592,6 +619,22 @@ export default function App() {
                       value={config.driveLink}
                       onChange={(e) => setConfig({ ...config, driveLink: e.target.value })}
                       placeholder="https://drive.google.com/drive/folders/..."
+                      className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm focus:outline-none disabled:opacity-50"
+                    />
+                    <input
+                      type="text"
+                      disabled={config.locked}
+                      value={config.driveFolderId || ''}
+                      onChange={(e) => setConfig({ ...config, driveFolderId: e.target.value })}
+                      placeholder="ID de carpeta (opcional, si no se detecta del link)"
+                      className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm focus:outline-none disabled:opacity-50"
+                    />
+                    <input
+                      type="password"
+                      disabled={config.locked}
+                      value={config.driveAccessToken || ''}
+                      onChange={(e) => setConfig({ ...config, driveAccessToken: e.target.value })}
+                      placeholder="Access Token OAuth de Google Drive"
                       className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm focus:outline-none disabled:opacity-50"
                     />
                     {!config.locked && (
@@ -664,6 +707,61 @@ export default function App() {
                 >
                   Cancelar
                 </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {selectedProduct && (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 md:p-8 bg-black/70 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              className="bg-white w-full max-w-4xl rounded-3xl overflow-hidden"
+            >
+              <div className="p-4 md:p-6 border-b border-zinc-200 flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-xl md:text-2xl font-bold">{selectedProduct.name || 'Sin Nombre'}</h3>
+                  <p className="text-sm text-zinc-500 mt-1">SKU: {selectedProduct.sku || 'Sin SKU'} • Cantidad: {selectedProduct.quantity}</p>
+                </div>
+                <button onClick={() => setSelectedProduct(null)} className="p-2 rounded-full hover:bg-zinc-100">
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="p-4 md:p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(['front', 'back'] as const).map((side) => {
+                  const src = side === 'front' ? selectedProduct.photo_front : selectedProduct.photo_back;
+                  const title = side === 'front' ? 'Foto Frente' : 'Foto Reverso';
+                  return (
+                    <div key={side} className="space-y-2">
+                      <h4 className="font-semibold text-sm text-zinc-600">{title}</h4>
+                      <div className="aspect-[4/3] bg-zinc-100 rounded-2xl overflow-hidden border border-zinc-200">
+                        {src ? (
+                          <img src={src} alt={title} className="w-full h-full object-contain bg-zinc-50" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-zinc-400">Sin imagen</div>
+                        )}
+                      </div>
+                      {src && (
+                        <button
+                          onClick={() => handleDeleteImage(selectedProduct.id, side)}
+                          className="text-xs font-bold uppercase tracking-wider text-red-600 hover:text-red-700"
+                        >
+                          Eliminar imagen
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="px-4 md:px-6 pb-6">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Notas</h4>
+                <p className="text-sm mt-2 text-zinc-700 whitespace-pre-wrap">{selectedProduct.notes || 'Sin notas.'}</p>
               </div>
             </motion.div>
           </div>

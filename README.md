@@ -42,3 +42,20 @@ La app incluye un fallback: si no se puede abrir cámara en vivo, abre selector 
 npm install
 npm run dev
 ```
+
+## Google Drive (subida real de imágenes)
+
+La app ahora puede:
+- Subir imágenes a Google Drive y guardar en SQLite solo la URL + `fileId` de Drive.
+- Mostrar esas imágenes desde Drive en las tarjetas y en la vista ampliada.
+- Eliminar la imagen en Drive cuando se elimina una foto puntual o todo el producto.
+
+### Configuración necesaria
+1. Crea un **Access Token OAuth 2.0** con scope de Drive (ej: `https://www.googleapis.com/auth/drive`).
+2. En **Ajustes** carga:
+   - `Link de carpeta` (o el `ID de carpeta` manual).
+   - `Access Token OAuth de Google Drive`.
+3. Guarda la configuración.
+
+> Si no hay token o carpeta válida, la app usa fallback local en `./uploads`.
+
