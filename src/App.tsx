@@ -232,8 +232,10 @@ export default function App() {
   const [config, setConfig] = useState<AppConfig>({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [formResetKey, setFormResetKey] = useState(0);
 
   // Form State
   const [sku, setSku] = useState('');
@@ -270,6 +272,7 @@ export default function App() {
 
   const handleSubmit = async (e: React.FormEvent, forceUpdate: boolean = false) => {
     if (e) e.preventDefault();
+    setSubmitError(null);
     
     // If not editing and SKU is provided, check for duplicates
     if (!editingId && sku && !forceUpdate) {
@@ -307,9 +310,12 @@ export default function App() {
         resetForm();
         fetchProducts();
         if (editingId) setView('list');
+      } else {
+        setSubmitError('No se pudo guardar el producto. Verificá los datos e intentá nuevamente.');
       }
     } catch (err) {
       console.error(err);
+      setSubmitError('Error de conexión al guardar el producto. Intentá nuevamente.');
     } finally {
       setLoading(false);
       setSkuConflict(null);
@@ -324,6 +330,7 @@ export default function App() {
     setPhotoFront(null);
     setPhotoBack(null);
     setEditingId(null);
+    setFormResetKey((prev) => prev + 1);
   };
 
   const handleEdit = (product: Product) => {
@@ -431,10 +438,24 @@ export default function App() {
                 )}
               </div>
 
+              {submitError && (
+                <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  <AlertCircle size={16} className="shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
+              {success && (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                  <CheckCircle2 size={16} className="shrink-0" />
+                  <span>Producto guardado correctamente. Ya podés cargar el siguiente.</span>
+                </div>
+              )}
+
               <form onSubmit={(e) => handleSubmit(e)} className="space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <CameraCapture label="Foto Frente" onCapture={setPhotoFront} />
-                  <CameraCapture label="Foto Reverso" onCapture={setPhotoBack} />
+                  <CameraCapture key={`front-${formResetKey}`} label="Foto Frente" onCapture={setPhotoFront} />
+                  <CameraCapture key={`back-${formResetKey}`} label="Foto Reverso" onCapture={setPhotoBack} />
                 </div>
 
                 <div className="space-y-4">
